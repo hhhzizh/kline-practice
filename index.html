@@ -96,6 +96,10 @@ td:first-child,th:first-child{text-align:left}
     <option value="BTCUSDT">BTC/USDT</option>
     <option value="ETHUSDT">ETH/USDT</option>
     <option value="SOLUSDT">SOL/USDT</option>
+    <option value="AuTD">黄金T+D</option>
+    <option value="AgTD">白银T+D</option>
+    <option value="AU9999">黄金9999</option>
+    <option value="AG9999">白银9999</option>
   </select></div>
   <div class="field">周期<select id="interval">
     <option value="1m">1分钟</option>
@@ -103,6 +107,7 @@ td:first-child,th:first-child{text-align:left}
     <option value="15m" selected>15分钟</option>
     <option value="30m">30分钟</option>
     <option value="1h">1小时</option>
+    <option value="1d">日线</option>
   </select></div>
   <div class="field">模式<select id="mode">
     <option value="replay">逐根回放</option>
@@ -433,8 +438,26 @@ function initSession(raw){
   toast(S.mode==='random'?('随机片段 '+spanTxt+'（'+(S.segEnd-S.segStart+1)+' 根）'):('已加载 '+spanTxt+'，共 '+(S.segEnd-S.segStart+1)+' 根'));
 }
 
+/* 贵金属（上海黄金交易所）只有日线数据；加密货币只有分钟线 */
+var METAL_SYMBOLS=['AuTD','AgTD','AU9999','AG9999'];
+function isMetal(sym){return METAL_SYMBOLS.indexOf(sym)>=0}
+// 返回该交易对合法的周期：金属->1d，加密货币->分钟级（若为1d则回落到15m）
+function validPeriod(sym,itv){return isMetal(sym)?'1d':(itv==='1d'?'15m':itv)}
+// 根据交易对启用/禁用周期下拉项，并纠正当前选中项
+function syncPeriodOptions(sym){
+  var sel=$('interval');if(!sel)return sym;
+  var metal=isMetal(sym),cur=sel.value;
+  for(var i=0;i<sel.options.length;i++){
+    var v=sel.options[i].value;
+    sel.options[i].disabled=metal?(v!=='1d'):(v==='1d');
+  }
+  var want=validPeriod(sym,cur);
+  if(want!==cur)sel.value=want;
+  return sel.value;
+}
+
 function loadAndInit(){
-  var symbol=$('symbol').value,interval=$('interval').value;
+  var symbol=$('symbol').value;var interval=syncPeriodOptions(symbol);
   S.symbol=symbol;S.interval=interval;S.mode=$('mode').value;
   var ld=$('loading');ld.textContent='正在加载历史数据…';ld.classList.add('show');
   loadData(symbol,interval,function(raw){
@@ -446,6 +469,7 @@ function loadAndInit(){
 
 // 丝滑切换周期/交易对：停在同一时刻，保留持仓、交易记录、资金与练习进度，只换K线粒度
 function switchPeriod(newSymbol,newInterval){
+  newInterval=validPeriod(newSymbol,newInterval);
   if(!S.loaded){loadAndInit();return}
   if(newSymbol===S.symbol&&newInterval===S.interval)return;
   var oldCur=S.data[S.cursor],oldView=S.data[clamp(S.viewCursor,0,S.data.length-1)];
@@ -781,7 +805,7 @@ $('randomTimeBtn').onclick=function(){
 };
 // 周期/交易对切换：自动丝滑切换，无需再点「加载数据」
 $('interval').onchange=function(){switchPeriod(S.symbol,this.value)};
-$('symbol').onchange=function(){switchPeriod(this.value,S.interval)};
+$('symbol').onchange=function(){var sym=this.value;syncPeriodOptions(sym);switchPeriod(sym,$('interval').value)};
 $('themeBtn').onclick=function(){document.body.classList.toggle('light');draw()};
 $('playBtn').onclick=togglePlay;
 $('prevBtn').onclick=function(){stopPlay();S.viewCursor=clamp(S.viewCursor-1,minViewEnd(),S.cursor);if(S.viewCursor<=Math.max(2,S.viewCount*0.6))loadOlderQuarter();updateAll()};
