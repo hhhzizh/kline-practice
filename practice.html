@@ -496,6 +496,7 @@ function syncPeriodOptions(sym){
 function loadAndInit(){
   var symbol=$('symbol').value;var interval=syncPeriodOptions(symbol);
   var req=++LOAD_REQ;
+  S.loaded=false; // 新加载开始，数据未就绪（防止旧状态误判/并发读到过期数据）
   S.symbol=symbol;S.interval=interval;S.mode=$('mode').value;
   var ld=$('loading');ld.textContent='正在加载历史数据…';ld.classList.add('show');
   loadData(symbol,interval,function(raw){
