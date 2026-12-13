@@ -73,6 +73,8 @@ td:first-child,th:first-child{text-align:left}
 .kp-chg{font-weight:700}
 .kp-priceline{display:flex;align-items:baseline;gap:10px;margin:3px 0 7px}
 .kp-last{font-size:26px;font-weight:700;line-height:1.25}
+.kp-pnlwrap{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
+.kp-lev{font-size:11px;color:var(--sub);font-weight:600}
 .kp-pnl{font-size:14px;font-weight:700}
 .kp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .kp-grid>div{display:flex;flex-direction:column;gap:2px}
@@ -165,7 +167,10 @@ td:first-child,th:first-child{text-align:left}
       <div class="kp-top"><span id="kpTime">—</span><span class="kp-chg" id="kpChg">—</span></div>
       <div class="kp-priceline">
         <span class="kp-last" id="kpLast">—</span>
-        <span class="kp-pnl" id="pgPnl" style="display:none">—</span>
+        <span class="kp-pnlwrap" id="pgPnlWrap" style="display:none">
+          <span class="kp-lev" id="pgLev">—</span>
+          <span class="kp-pnl" id="pgPnl">—</span>
+        </span>
       </div>
       <div class="kp-grid" id="kpGrid">
         <div><span>开</span><b id="kpO">—</b></div>
@@ -764,7 +769,7 @@ function updateAll(){
   // 开高低收 / 持仓信息 互斥：默认显示开高低收，开仓后显示持仓信息
   $('kpGrid').style.display=hasPos?'none':'grid';
   $('posGrid').style.display=hasPos?'grid':'none';
-  $('pgPnl').style.display=hasPos?'inline':'none';
+  $('pgPnlWrap').style.display=hasPos?'flex':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
   var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
@@ -795,6 +800,7 @@ function updateAll(){
     var pr=p.margin?(fl/p.margin*100):0;
     var slR=p.slR!=null?p.slR:(p.sl!=null?Math.abs(p.sl-p.entry)/p.entry*100*p.lev:0);
     var tpR=p.tpR!=null?p.tpR:(p.tp!=null?Math.abs(p.tp-p.entry)/p.entry*100*p.lev:0);
+    $('pgLev').textContent=fmt(p.lev,0)+'x';
     $('pgPnl').textContent=(pr>=0?'+':'')+fmt(pr)+'% ('+(fl>=0?'+':'')+fmt(fl)+')';
     $('pgPnl').className=fl>=0?'up':'down';
     $('pgEntry').textContent=fmt(p.entry);
