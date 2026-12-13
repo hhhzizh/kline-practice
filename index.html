@@ -76,6 +76,11 @@ td:first-child,th:first-child{text-align:left}
 .kp-grid>div{display:flex;flex-direction:column;gap:2px}
 .kp-grid span{color:var(--sub);font-size:10.5px}
 .kp-grid b{font-size:12.5px;font-weight:600}
+.pos-grid{margin-top:3px}
+.pos-grid>div{display:flex;justify-content:space-between;color:var(--sub);padding:3px 0;font-size:12px;border-top:1px solid var(--line)}
+.pos-grid>div:first-child{border-top:none}
+.pos-grid b{color:var(--txt);font-weight:600}
+.pos-grid b.up{color:var(--up)} .pos-grid b.down{color:var(--down)}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:15px;z-index:20;display:none}
 .loading.show{display:flex}
 @media(max-width:960px){.side{width:250px;flex-basis:250px}}
@@ -157,14 +162,20 @@ td:first-child,th:first-child{text-align:left}
     <div class="kprice" id="kprice">
       <div class="kp-top"><span id="kpTime">—</span><span class="kp-chg" id="kpChg">—</span></div>
       <div class="kp-last" id="kpLast">—</div>
-      <div class="kp-grid">
+      <div class="kp-grid" id="kpGrid">
         <div><span>开</span><b id="kpO">—</b></div>
         <div><span>高</span><b id="kpH">—</b></div>
         <div><span>低</span><b id="kpL">—</b></div>
         <div><span>收</span><b id="kpC">—</b></div>
       </div>
+      <div class="pos-grid" id="posGrid" style="display:none">
+        <div><span>收益</span><b id="pgPnl">—</b></div>
+        <div><span>开仓价格</span><b id="pgEntry">—</b></div>
+        <div><span>止损</span><b id="pgSL">—</b></div>
+        <div><span>止盈</span><b id="pgTP">—</b></div>
+        <div><span>保证金</span><b id="pgMargin">—</b></div>
+      </div>
     </div>
-    <div id="posBox" style="display:none"></div>
     <h3>开仓设置</h3>
     <div class="panel">
       <div class="seg">
@@ -746,9 +757,9 @@ function updateAll(){
   var hasPos=!!S.position;
   $('openSettings').style.display=hasPos?'none':'block';
   $('posLockedHint').style.display=hasPos?'block':'none';
-  // 价格面板与持仓卡片共用位置：默认显示K线价格，开仓后显示持仓状态
-  $('kprice').style.display=hasPos?'none':'block';
-  $('posBox').style.display=hasPos?'block':'none';
+  // 开高低收 / 持仓信息 互斥：默认显示开高低收，开仓后显示持仓信息
+  $('kpGrid').style.display=hasPos?'none':'grid';
+  $('posGrid').style.display=hasPos?'block':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
   var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
@@ -773,23 +784,19 @@ function updateAll(){
   $('stPos').textContent=S.position?(S.position.side==='short'?'空 '+fmt(S.position.lev,0)+'x':'多 '+fmt(S.position.lev,0)+'x'):'空仓';
   $('stPos').className='v '+(S.position?(S.position.side==='short'?'down':'up'):'');
 
-  // 持仓卡片
-  var box=$('posBox');
+  // 持仓信息（替换开高低收那一行）
   if(S.position){
     var p=S.position,fl=(p.side==='short'?(p.entry-k[4]):(k[4]-p.entry))*p.qty;
-    // 本单收益率 = 浮动盈亏 / 保证金（已含杠杆）；价格变动% × 杠杆
     var pr=p.margin?(fl/p.margin*100):0;
     var slR=p.slR!=null?p.slR:(p.sl!=null?Math.abs(p.sl-p.entry)/p.entry*100*p.lev:0);
     var tpR=p.tpR!=null?p.tpR:(p.tp!=null?Math.abs(p.tp-p.entry)/p.entry*100*p.lev:0);
-    var slTxt=p.sl!=null?('−'+fmt(slR,0)+'% <span style="color:var(--sub)">('+fmt(p.sl)+')</span>'):'不启用';
-    var tpTxt=p.tp!=null?('+'+fmt(tpR,0)+'% <span style="color:var(--sub)">('+fmt(p.tp)+')</span>'):'不启用';
-    box.innerHTML='<div class="pos-card"><div class="t"><span>'+(p.side==='short'?'空单':'多单')+' '+fmt(p.lev,0)+'x</span><span class="'+(fl>=0?'up':'down')+'">'+(pr>=0?'+':'')+fmt(pr)+'% ('+fmt(fl)+')</span></div>'+
-      '<div class="g"><span>开仓价</span><span>'+fmt(p.entry)+'</span></div>'+
-      '<div class="g"><span>当前价</span><span>'+fmt(k[4])+'</span></div>'+
-      '<div class="g"><span>止损 (收益率)</span><span>'+slTxt+'</span></div>'+
-      '<div class="g"><span>止盈 (收益率)</span><span>'+tpTxt+'</span></div>'+
-      '<div class="g"><span>保证金</span><span>'+fmt(p.margin)+'</span></div></div>';
-  }else box.innerHTML='';
+    $('pgPnl').textContent=(pr>=0?'+':'')+fmt(pr)+'% ('+(fl>=0?'+':'')+fmt(fl)+')';
+    $('pgPnl').className=fl>=0?'up':'down';
+    $('pgEntry').textContent=fmt(p.entry);
+    $('pgSL').textContent=p.sl!=null?('−'+fmt(slR,0)+'% ('+fmt(p.sl)+')'):'不启用';
+    $('pgTP').textContent=p.tp!=null?('+'+fmt(tpR,0)+'% ('+fmt(p.tp)+')'):'不启用';
+    $('pgMargin').textContent=fmt(p.margin);
+  }
 
   // 交易记录
   var tb=$('logTable').querySelector('tbody');
