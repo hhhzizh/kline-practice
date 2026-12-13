@@ -154,15 +154,18 @@ td:first-child,th:first-child{text-align:left}
 
     <h3>开仓设置</h3>
     <div class="panel">
-      <div class="row"><label>初始资金</label><input type="number" id="initCap" value="1000" step="any" min="1" inputmode="decimal"></div>
-      <div class="row"><label>杠杆</label><select id="lever">
-        <option value="1">1x</option><option value="5">5x</option>
-        <option value="10" selected>10x</option><option value="20">20x</option>
-      </select></div>
-      <div class="row"><label>仓位比例</label><input type="number" id="posPct" value="100" step="any" min="0.01" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
-      <div class="row"><label>止损 (收益率%)</label><input type="number" id="slPct" value="20" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
-      <div class="row"><label>止盈 (收益率%)</label><input type="number" id="tpPct" value="60" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
-      <div class="hint">止损/止盈按<b>单子收益率</b>算（已含杠杆：10x 下 20% 收益率 ≈ 价格反向 2%）；价格触及对应价位自动平仓，同一根K线同时触发按止损优先。<b>填 0 = 不启用</b>。手续费单边 0.04%。</div>
+      <div id="openSettings">
+        <div class="row"><label>初始资金</label><input type="number" id="initCap" value="1000" step="any" min="1" inputmode="decimal"></div>
+        <div class="row"><label>杠杆</label><select id="lever">
+          <option value="1">1x</option><option value="5">5x</option>
+          <option value="10" selected>10x</option><option value="20">20x</option>
+        </select></div>
+        <div class="row"><label>仓位比例</label><input type="number" id="posPct" value="100" step="any" min="0.01" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+        <div class="row"><label>止损 (收益率%)</label><input type="number" id="slPct" value="20" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+        <div class="row"><label>止盈 (收益率%)</label><input type="number" id="tpPct" value="60" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+        <div class="hint">止损/止盈按<b>单子收益率</b>算（已含杠杆：10x 下 20% 收益率 ≈ 价格反向 2%）；价格触及对应价位自动平仓，同一根K线同时触发按止损优先。<b>填 0 = 不启用</b>。手续费单边 0.04%。</div>
+      </div>
+      <div id="posLockedHint" class="hint" style="display:none;color:var(--accent)">当前有持仓，开仓参数已锁定。平仓后即可重新设置。</div>
       <div class="seg" style="margin-top:10px">
         <button id="sideLong" class="on">开多</button><button id="sideShort">开空</button>
       </div>
@@ -701,6 +704,10 @@ function draw(){
 /* ============ 更新UI ============ */
 function updateAll(){
   if(!S.loaded)return;
+  // 有持仓时隐藏开仓参数（锁定），平仓后恢复显示
+  var hasPos=!!S.position;
+  $('openSettings').style.display=hasPos?'none':'block';
+  $('posLockedHint').style.display=hasPos?'block':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   $('pCur').textContent=fmt(k[4]);
   $('pRsi').textContent=S.rsi[S.cursor]==null?'—':fmt(S.rsi[S.cursor],2);
