@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K线交易练习</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --line:#2a323d;
+  --txt:#e6edf3; --sub:#8b98a5; --up:#f0483e; --down:#2ebd85;
+  --accent:#3b82f6; --warn:#e3b341; --input:#0d1117;
+}
+body.light{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --line:#d6dde6;
+  --txt:#1c2430; --sub:#6b7785; --up:#e0433a; --down:#1a9c6b;
+  --accent:#2563eb; --warn:#b8860b; --input:#ffffff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);font-size:13px}
+button,select,input{font-family:inherit;font-size:13px}
+button{cursor:pointer}
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar h1{font-size:15px;margin:0 12px 0 0;white-space:nowrap}
+.topbar h1 b{color:var(--accent)}
+.field{display:flex;align-items:center;gap:5px;color:var(--sub);white-space:nowrap}
+select,input[type=number]{background:var(--input);color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:5px 7px;outline:none}
+select:focus,input:focus{border-color:var(--accent)}
+.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:6px 11px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.long{background:var(--up);border-color:var(--up);color:#fff}
+.btn.short{background:var(--down);border-color:var(--down);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.spacer{flex:1}
+.layout{display:flex;height:calc(100% - 51px);min-height:0}
+.chartcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.chartwrap{position:relative;flex:1;min-height:0}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.playbar{display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.playbar .info{color:var(--sub);margin-left:6px}
+.side{width:300px;flex:0 0 300px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px}
+.side h3{margin:0 0 9px;font-size:13px;color:var(--sub);font-weight:600;letter-spacing:.3px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px}
+.stat{background:var(--panel2);border-radius:6px;padding:8px 10px}
+.stat .k{color:var(--sub);font-size:11px}
+.stat .v{font-size:17px;font-weight:700;margin-top:2px}
+.stat .v.up{color:var(--up)} .stat .v.down{color:var(--down)}
+.panel{background:var(--panel2);border-radius:8px;padding:11px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+.row label{color:var(--sub);flex:0 0 78px}
+.row input,.row select{flex:1;min-width:0}
+.seg{display:flex;gap:5px;margin-bottom:10px}
+.seg button{flex:1;padding:7px;border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:5px}
+.seg button.on{color:#fff;border-color:var(--accent);background:var(--accent)}
+.trade-btns{display:flex;gap:8px;margin-top:6px}
+.trade-btns button{flex:1;padding:10px;font-weight:700;border-radius:6px;color:#fff}
+.price-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+.price-line span:last-child{font-weight:700}
+.hint{color:var(--sub);font-size:11px;line-height:1.6;margin-top:6px}
+.pos-card{background:var(--input);border:1px solid var(--line);border-radius:6px;padding:9px;margin-bottom:10px}
+.pos-card .t{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}
+.pos-card .g{display:flex;justify-content:space-between;color:var(--sub);padding:2px 0}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{text-align:right;padding:4px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--sub);font-weight:500;position:sticky;top:0;background:var(--panel)}
+td:first-child,th:first-child{text-align:left}
+.up{color:var(--up)} .down{color:var(--down)}
+.toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);border-radius:8px;padding:10px 18px;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none}
+.logbox{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--input)}
+.mode-desc{background:var(--panel2);border-left:3px solid var(--accent);padding:8px 10px;color:var(--sub);font-size:11.5px;line-height:1.6;margin-bottom:12px;border-radius:0 6px 6px 0}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:15px;z-index:20;display:none}
+.loading.show{display:flex}
+@media(max-width:960px){.side{width:250px;flex-basis:250px}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>📈 K线<b>交易练习</b></h1>
+  <div class="field">交易对<select id="symbol">
+    <option value="BTCUSDT">BTC/USDT</option>
+    <option value="ETHUSDT">ETH/USDT</option>
+    <option value="SOLUSDT">SOL/USDT</option>
+  </select></div>
+  <div class="field">周期<select id="interval">
+    <option value="1m">1分钟</option>
+    <option value="5m">5分钟</option>
+    <option value="15m" selected>15分钟</option>
+    <option value="30m">30分钟</option>
+    <option value="1h">1小时</option>
+  </select></div>
+  <div class="field">模式<select id="mode">
+    <option value="replay">逐根回放</option>
+    <option value="random">随机片段</option>
+    <option value="review">复盘标注</option>
+  </select></div>
+  <div class="field">起始时间<input type="datetime-local" id="startTime" style="width:158px" title="留空则从数据开头开始；北京时间"></div>
+  <div class="field">结束时间<input type="datetime-local" id="endTime" style="width:158px" title="留空则到数据末尾；北京时间"></div>
+  <button class="btn" id="randomTimeBtn" title="随机选一个起始时间">🎲 随机时间</button>
+  <button class="btn primary" id="loadBtn">加载数据</button>
+  <div class="spacer"></div>
+  <button class="btn" id="themeBtn">🌙 主题</button>
+</div>
+
+<div class="layout">
+  <div class="chartcol">
+    <div class="chartwrap">
+      <canvas id="chart"></canvas>
+      <div class="loading" id="loading">正在加载历史数据…</div>
+    </div>
+    <div class="playbar">
+      <button class="btn" id="resetBtn" title="回到起点">⏮ 起点</button>
+      <button class="btn" id="prevBtn" title="视图往前移一根，可越过练习起点（不影响交易进度）">◀ 前移</button>
+      <button class="btn primary" id="playBtn">▶ 播放</button>
+      <button class="btn" id="nextBtn" title="推进一根K线（交易进度+1）">▶| 推进</button>
+      <button class="btn" id="endBtn" title="跳到最新">⏭ 最新</button>
+      <button class="btn" id="backNowBtn" title="回到当前交易进度">⟲ 回到当前</button>
+      <div class="field">速度<select id="speed">
+        <option value="1">1根/秒</option>
+        <option value="3" selected>3根/秒</option>
+        <option value="8">8根/秒</option>
+        <option value="20">20根/秒</option>
+        <option value="60">60根/秒</option>
+      </select></div>
+      <span class="info" id="cursorInfo">—</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="mode-desc" id="modeDesc"></div>
+    <div class="stat-grid">
+      <div class="stat"><div class="k">当前权益</div><div class="v" id="stEquity">—</div></div>
+      <div class="stat"><div class="k">收益率</div><div class="v" id="stRet">—</div></div>
+      <div class="stat"><div class="k">交易数</div><div class="v" id="stTrade">0</div></div>
+      <div class="stat"><div class="k">胜率</div><div class="v" id="stWin">—</div></div>
+      <div class="stat"><div class="k">最大回撤</div><div class="v" id="stDD">—</div></div>
+      <div class="stat"><div class="k">持仓</div><div class="v" id="stPos">空仓</div></div>
+    </div>
+
+    <h3>开仓设置</h3>
+    <div class="panel">
+      <div class="row"><label>初始资金</label><input type="number" id="initCap" value="1000" step="any" min="1" inputmode="decimal"></div>
+      <div class="row"><label>杠杆</label><select id="lever">
+        <option value="1">1x</option><option value="5">5x</option>
+        <option value="10" selected>10x</option><option value="20">20x</option>
+      </select></div>
+      <div class="row"><label>仓位比例</label><input type="number" id="posPct" value="100" step="any" min="0.01" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+      <div class="row"><label>止损 (收益率%)</label><input type="number" id="slPct" value="20" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+      <div class="row"><label>止盈 (收益率%)</label><input type="number" id="tpPct" value="60" step="any" min="0" inputmode="decimal"><span style="color:var(--sub)">%</span></div>
+      <div class="hint">止损/止盈按<b>单子收益率</b>算（已含杠杆：10x 下 20% 收益率 ≈ 价格反向 2%）；价格触及对应价位自动平仓，同一根K线同时触发按止损优先。<b>填 0 = 不启用</b>。手续费单边 0.04%。</div>
+      <div class="seg" style="margin-top:10px">
+        <button id="sideLong" class="on">开多</button><button id="sideShort">开空</button>
+      </div>
+      <div class="trade-btns">
+        <button class="btn long" id="openBtn">开仓</button>
+        <button class="btn" id="closeBtn" disabled>平仓</button>
+      </div>
+      <div id="reviewBtns" style="display:none;margin-top:8px">
+        <div class="trade-btns">
+          <button class="btn" id="markLong">标记开多</button>
+          <button class="btn" id="markShort">标记开空</button>
+        </div>
+        <div class="trade-btns" style="margin-top:6px">
+          <button class="btn" id="markClose">标记平仓</button>
+          <button class="btn" id="clearMarks">清除标注</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="posBox"></div>
+
+    <h3>价格</h3>
+    <div class="panel">
+      <div class="price-line"><span>当前价</span><span id="pCur">—</span></div>
+      <div class="price-line"><span>RSI(14)</span><span id="pRsi">—</span></div>
+      <div class="price-line"><span>可用资金</span><span id="pCash">—</span></div>
+    </div>
+
+    <h3>交易记录</h3>
+    <div class="logbox"><table id="logTable">
+      <thead><tr><th>#</th><th>方向</th><th>开仓</th><th>平仓</th><th>盈亏</th></tr></thead>
+      <tbody><tr><td colspan="5" style="text-align:center;color:var(--sub)">暂无交易</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 工具 ============ */
+var $=function(id){return document.getElementById(id)};
+function fmt(n,d){d=d===undefined?2:d;return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function bj(ms){var d=new Date(ms+8*3600*1000);return d.toISOString().slice(5,16).replace('T',' ')}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+// datetime-local（北京时间字符串 YYYY-MM-DDTHH:mm） <-> UTC 毫秒时间戳
+function dtToMs(s){if(!s)return null;var t=Date.parse(s+':00+08:00');return isNaN(t)?null:t}
+function msToDt(ms){var d=new Date(ms+8*3600*1000);return d.toISOString().slice(0,16)}
+// 在数据里按时间二分找第一个 openTime >= ms 的下标
+function idxByTime(arr,ms){
+  if(!arr.length)return 0;var lo=0,hi=arr.length-1,ans=arr.length-1;
+  while(lo<=hi){var m=(lo+hi)>>1;if(arr[m][0]>=ms){ans=m;hi=m-1}else lo=m+1}
+  return ans;
+}
+// 找"包含该时刻"的那根K线（最后一个 openTime <= ms），用于跨周期时间锚点迁移，避免来回切产生漂移
+function idxAtTime(arr,ms){
+  if(!arr.length||ms==null)return 0;
+  var i=idxByTime(arr,ms);
+  if(i>0&&arr[i][0]>ms)i--;
+  return clamp(i,0,arr.length-1);
+}
+
+/* ============ 状态 ============ */
+var S={
+  data:[], rsi:[], cursor:0, viewCursor:0, viewCount:100, drag:null,
+  mode:'replay', playing:false, timer:null, speed:3,
+  symbol:'BTCUSDT', interval:'15m',
+  initCap:1000, cash:1000, position:null, trades:[], equityCurve:[], peak:1000,
+  side:'long', marks:[], loaded:false,
+  hover:null, segStart:0, segEnd:0
+};
+
+// 视图右端下限：可以一路拖到练习起点之前（看历史上下文），但至少保留一屏K线，且不超过交易进度
+function minViewEnd(){return Math.min(S.cursor,S.viewCount-1)}
+
+var MODE_DESC={
+  replay:'<b>逐根回放</b>：K线按时间一根根推进，像实盘一样边看边下单。可播放/暂停/单步/调速，随时开平仓，止损止盈自动触发。用「起始/结束时间」锁定练习区间；<b>按住左键拖动K线图，可一直拖到练习起点之前看更早的行情来判断走势</b>（起点前的K线只作参考、不能交易，也看不到未来K线），图中黄色虚线标出「练习起点」，点「⟲回到当前」返回进度。',
+  random:'<b>随机片段</b>：在所选区间内随机截取约 300 根K线作为练习场（未选区间则全历史随机），走到结尾自动打分。同样可拖动图表回看起点之前的历史，起点前不能交易。',
+  review:'<b>复盘标注</b>：加载区间内K线并自由拖动光标，在任意K线处点击「标记开多/开空/平仓」，事后检验买卖点判断。可拖到起点之前看历史背景；此模式不自动止损止盈。'
+};
+
+/* ============ 数据加载（按需动态script，兼容file://） ============ */
+var RSI_CACHE={}; // key -> rsi数组，切周期时避免重算几十万根
+function getRSI(key,raw){
+  if(!RSI_CACHE[key])RSI_CACHE[key]=calcRSI(raw,14);
+  return RSI_CACHE[key];
+}
+function loadData(symbol,interval,cb){
+  var key=symbol+'_'+interval;
+  if(window.KDATA&&window.KDATA[key]){cb(window.KDATA[key]);return}
+  var s=document.createElement('script');
+  s.src='training_data/'+key+'.js';
+  s.onload=function(){cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null)};
+  s.onerror=function(){cb(null)};
+  document.head.appendChild(s);
+}
+
+function calcRSI(arr,period){
+  period=period||14; var out=new Array(arr.length).fill(null);
+  if(arr.length<=period)return out;
+  var ag=0,al=0,i;
+  for(i=1;i<=period;i++){var d=arr[i][4]-arr[i-1][4];ag+=Math.max(d,0);al+=Math.max(-d,0)}
+  ag/=period;al/=period;
+  out[period]=al===0?100:100-100/(1+ag/al);
+  for(i=period+1;i<arr.length;i++){
+    var d=arr[i][4]-arr[i-1][4];
+    ag=(ag*(period-1)+Math.max(d,0))/period;
+    al=(al*(period-1)+Math.max(-d,0))/period;
+    out[i]=al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+}
+
+/* ============ 初始化一局 ============ */
+function initSession(raw){
+  S.data=raw; S.rsi=getRSI(S.symbol+'_'+S.interval,raw);
+  S.initCap=Number($('initCap').value)||1000;
+  S.cash=S.initCap; S.position=null; S.trades=[]; S.equityCurve=[]; S.peak=S.initCap;
+  S.marks=[]; S.hover=null;
+  S.viewCount=100;
+
+  // 按用户选的起止时间圈定可用区间（北京时间）
+  var t0=dtToMs($('startTime').value), t1=dtToMs($('endTime').value);
+  var lo=0,hi=raw.length-1;
+  if(t0!=null) lo=clamp(idxByTime(raw,t0),0,raw.length-1);
+  if(t1!=null){ hi=idxByTime(raw,t1); if(hi>0&&raw[hi][0]>t1) hi--; }
+  hi=clamp(hi,0,raw.length-1);
+  if(hi<lo) hi=lo;
+  // 至少留 viewCount 根，保证有图可看
+  if(hi-lo<S.viewCount-1) hi=Math.min(raw.length-1,lo+S.viewCount-1);
+
+  if(S.mode==='random'){
+    // 随机片段：在 [lo,hi] 内随机取起点，长度固定 300 根（不足则到区间末尾）
+    var span=hi-lo;
+    var segLen=Math.min(300,span+1);
+    S.segStart=lo+Math.floor(Math.random()*(span-segLen+1));
+    S.segEnd=Math.min(hi,S.segStart+segLen-1);
+    S.cursor=S.segStart+Math.min(S.viewCount-1,S.segEnd-S.segStart);
+  }else{
+    // 逐根回放 / 复盘标注：区间就是 [lo,hi]
+    S.segStart=lo; S.segEnd=hi;
+    S.cursor=S.mode==='review'?hi:Math.min(hi,lo+S.viewCount-1);
+  }
+  // 把实际区间回写到时间输入框，方便用户看到/再微调
+  $('startTime').value=msToDt(raw[S.segStart][0]);
+  $('endTime').value=msToDt(raw[S.segEnd][0]);
+
+  S.viewCursor=S.cursor;
+  S.loaded=true;
+  stopPlay();
+  $('markLong').parentNode.parentNode.style.display=S.mode==='review'?'block':'none';
+  $('modeDesc').innerHTML=MODE_DESC[S.mode];
+  $('closeBtn').disabled=true;
+  $('openBtn').disabled=(S.mode==='review');
+  updateAll();
+  var spanTxt=bj(raw[S.segStart][0])+' ~ '+bj(raw[S.segEnd][0]);
+  toast(S.mode==='random'?('随机片段 '+spanTxt+'（'+(S.segEnd-S.segStart+1)+' 根）'):('已加载 '+spanTxt+'，共 '+(S.segEnd-S.segStart+1)+' 根'));
+}
+
+function loadAndInit(){
+  var symbol=$('symbol').value,interval=$('interval').value;
+  S.symbol=symbol;S.interval=interval;S.mode=$('mode').value;
+  $('loading').classList.add('show');
+  loadData(symbol,interval,function(raw){
+    $('loading').classList.remove('show');
+    if(!raw){toast('数据文件不存在，请先运行 fetch_training_data.py 下载');return}
+    initSession(raw);
+  });
+}
+
+// 丝滑切换周期/交易对：停在同一时刻，保留持仓、交易记录、资金与练习进度，只换K线粒度
+function switchPeriod(newSymbol,newInterval){
+  if(!S.loaded){loadAndInit();return}
+  if(newSymbol===S.symbol&&newInterval===S.interval)return;
+  var oldCur=S.data[S.cursor],oldView=S.data[clamp(S.viewCursor,0,S.data.length-1)];
+  var tCur=oldCur?oldCur[0]:null,tView=oldView?oldView[0]:tCur;
+  var tSegS=S.data[S.segStart]?S.data[S.segStart][0]:null,tSegE=S.data[S.segEnd]?S.data[S.segEnd][0]:null;
+  var tOpen=S.position?S.position.openTime:null;
+  var markTimes=S.marks.map(function(m){return m.time});
+  var wasPlaying=S.playing;stopPlay();
+  $('loading').classList.add('show');
+  loadData(newSymbol,newInterval,function(raw){
+    $('loading').classList.remove('show');
+    if(!raw){toast('数据文件不存在，请先运行 fetch_training_data.py 下载');return}
+    var wasBeyond=tCur!=null&&tCur>raw[raw.length-1][0]; // 新数据更早结束，锚点越界
+    var wasBefore=tCur!=null&&tCur<raw[0][0];
+    var N=raw.length;
+    S.data=raw;S.rsi=getRSI(newSymbol+'_'+newInterval,raw);
+    S.symbol=newSymbol;S.interval=newInterval;
+    S.cursor=clamp(idxAtTime(raw,tCur),0,N-1);
+    S.viewCursor=clamp(idxAtTime(raw,tView),0,N-1);
+    S.segStart=clamp(idxAtTime(raw,tSegS),0,N-1);
+    S.segEnd=clamp(idxAtTime(raw,tSegE),S.segStart,N-1);
+    if(S.segEnd<S.segStart)S.segEnd=S.segStart;
+    // 持仓：开仓价/止损/止盈都是价格，直接保留；只把开仓锚点迁到新周期
+    if(S.position)S.position.openIdx=clamp(idxAtTime(raw,tOpen),0,N-1);
+    // 复盘标注按时间重新定位
+    S.marks.forEach(function(m,i){if(markTimes[i]!=null)m.idx=clamp(idxAtTime(raw,markTimes[i]),0,N-1)});
+    // 光标不能早于新区间起点；同步时间输入框到新周期锚点
+    if(S.cursor<S.segStart)S.cursor=S.segStart;
+    if(S.viewCursor<S.cursor)S.viewCursor=S.cursor;
+    if(N){$('startTime').value=msToDt(raw[S.segStart][0]);$('endTime').value=msToDt(raw[S.segEnd][0])}
+    updateAll();
+    if(wasPlaying)startPlay();
+    toast('已切到 '+newSymbol+' '+newInterval+'，进度保留'+(wasBeyond||wasBefore?'（该周期数据范围不同，已就近定位）':''));
+  });
+}
+
+/* ============ 交易 ============ */
+function equity(){
+  var e=S.cash;
+  if(S.position){
+    var p=S.position,k=S.data[S.cursor],price=k?k[4]:p.entry;
+    var fl=(p.side==='short'?(p.entry-price):(price-p.entry))*p.qty;
+    e+=p.margin+fl;
+  }
+  return e;
+}
+
+function openPos(side,priceIdx,manual){
+  if(S.mode==='review'){toast('复盘标注模式请用下方「标记」按钮');return}
+  if(S.position){toast('已有持仓，请先平仓');return}
+  var idx=priceIdx===undefined?S.cursor:priceIdx;
+  var k=S.data[idx]; if(!k)return;
+  var price=k[4];
+  var eq=equity();
+  var pct=clamp(Number($('posPct').value)||100,1,100)/100;
+  var lev=Number($('lever').value)||1;
+  var margin=eq*pct;
+  var qty=margin*lev/price;
+  // 空或非法 -> 用默认值；填 0 -> null 表示不启用该方向自动平仓
+  function pctVal(id,def){var s=$(id).value.trim();if(s==='')return def;var v=Number(s);return isFinite(v)&&v>=0?v:def}
+  var slp=pctVal('slPct',20), tpp=pctVal('tpPct',60);
+  // 收益率% -> 价格变动%：价格% = 收益率% / 杠杆（收益率已含杠杆）
+  var slPx=slp>0?slp/lev:0, tpPx=tpp>0?tpp/lev:0;
+  var sl=slPx>0?(side==='short'?price*(1+slPx/100):price*(1-slPx/100)):null;
+  var tp=tpPx>0?(side==='short'?price*(1-tpPx/100):price*(1+tpPx/100)):null;
+  var fee=qty*price*0.0004;
+  S.cash-=margin+fee;
+  S.position={side:side,entry:price,qty:qty,margin:margin,lev:lev,sl:sl,tp:tp,slR:slp,tpR:tpp,
+    openIdx:idx,openTime:k[0],feeOpen:fee,manual:!!manual};
+  $('closeBtn').disabled=false;
+  updateAll();
+  if(!manual)toast((side==='short'?'开空':'开多')+' '+fmt(price)+' × '+fmt(lev,0)+'x');
+}
+
+function closePos(exitPrice,idx,reason){
+  var p=S.position;if(!p)return;
+  var k=S.data[idx]||S.data[S.cursor];
+  var price=exitPrice===undefined?k[4]:exitPrice;
+  var pnl=(p.side==='short'?(p.entry-price):(price-p.entry))*p.qty;
+  var fee=p.qty*price*0.0004;
+  S.cash+=p.margin+pnl-fee;
+  S.trades.push({side:p.side,entry:p.entry,exit:price,pnl:pnl-p.feeOpen-fee,
+    openTime:p.openTime,closeTime:k[0],reason:reason||'手动',lev:p.lev});
+  S.position=null;
+  $('closeBtn').disabled=true;
+  updateAll();
+}
+
+/* 推进一根K线：检查止损止盈 */
+function stepBar(){
+  if(!S.loaded)return;
+  if(S.cursor>=S.segEnd){stopPlay();toast('本段结束，可查看绩效');return}
+  S.cursor++;
+  S.viewCursor=S.cursor; // 推进交易时视图跟随进度
+  var p=S.position;
+  if(p){
+    var k=S.data[S.cursor],hit=null,px=0;
+    if(p.side==='short'){
+      if(p.sl!=null&&k[2]>=p.sl){hit='止损';px=p.sl}
+      else if(p.tp!=null&&k[3]<=p.tp){hit='止盈';px=p.tp}
+    }else{
+      if(p.sl!=null&&k[3]<=p.sl){hit='止损';px=p.sl}
+      else if(p.tp!=null&&k[2]>=p.tp){hit='止盈';px=p.tp}
+    }
+    if(hit){closePos(px,S.cursor,hit);toast(hit+'平仓 @ '+fmt(px))}
+  }
+  updateAll();
+}
+
+/* 复盘标注 */
+function togglePlay(){S.playing?stopPlay():startPlay()}
+function startPlay(){
+  if(!S.loaded)return;
+  S.playing=true;$('playBtn').textContent='⏸ 暂停';
+  clearInterval(S.timer);
+  S.timer=setInterval(function(){stepBar()},1000/S.speed);
+}
+function stopPlay(){S.playing=false;$('playBtn').textContent='▶ 播放';clearInterval(S.timer)}
+
+/* ============ 绘图 ============ */
+var canvas=$('chart'),ctx=canvas.getContext('2d');
+function resize(){
+  var dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+}
+window.addEventListener('resize',resize);
+
+function css(v){return getComputedStyle(document.body).getPropertyValue(v).trim()}
+
+function draw(){
+  if(!S.loaded||!S.data.length){ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);return}
+  var W=canvas.clientWidth,H=canvas.clientHeight;
+  ctx.clearRect(0,0,W,H);
+  var padL=8,padR=76,plotW=W-padL-padR;
+  var mainH=Math.floor(H*0.62),volH=Math.floor(H*0.16),rsiH=H-mainH-volH-16;
+  var mainY=0,volY=mainH+4,rsiY=mainH+volH+8;
+
+  var vEnd=clamp(S.viewCursor,minViewEnd(),S.cursor); // 右端最多到交易进度（不偷看未来），最少保留一屏
+  var start=Math.max(0,vEnd-S.viewCount+1),end=vEnd; // 左端可到数据开头：练习起点之前的K线只用于看走势，不能交易
+  var arr=S.data.slice(start,end+1);
+  if(!arr.length)return;
+  var lo=Infinity,hi=-Infinity,maxVol=0;
+  for(var i=0;i<arr.length;i++){lo=Math.min(lo,arr[i][3]);hi=Math.max(hi,arr[i][2]);maxVol=Math.max(maxVol,arr[i][5])}
+  var pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
+  var priceY=function(p){return mainY+mainH-(p-lo)/(hi-lo)*mainH};
+  var bw=plotW/arr.length;
+  var grid=css('--line'),txt=css('--sub'),up=css('--up'),down=css('--down'),accent=css('--accent');
+
+  ctx.font='11px Segoe UI';ctx.textBaseline='middle';
+  // 网格与价格刻度
+  for(var g=0;g<=4;g++){
+    var py=mainY+mainH*g/4,price=hi-(hi-lo)*g/4;
+    ctx.strokeStyle=grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,py);ctx.lineTo(padL+plotW,py);ctx.stroke();
+    ctx.fillStyle=txt;ctx.textAlign='left';ctx.fillText(fmt(price),padL+plotW+6,py);
+  }
+  // K线
+  for(var i=0;i<arr.length;i++){
+    var k=arr[i],x=padL+i*bw+bw/2,color=k[4]>=k[1]?up:down;
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,priceY(k[2]));ctx.lineTo(x,priceY(k[3]));ctx.stroke();
+    var yo=priceY(k[1]),yc=priceY(k[4]),top=Math.min(yo,yc),bh=Math.max(1,Math.abs(yo-yc));
+    ctx.fillRect(x-Math.max(1,bw*0.32),top,Math.max(2,bw*0.64),bh);
+    // 成交量
+    var vh=maxVol?(k[5]/maxVol)*volH:0;
+    ctx.fillRect(x-Math.max(1,bw*0.32),volY+volH-vh,Math.max(2,bw*0.64),vh);
+  }
+  // 持仓线
+  if(S.position){
+    var p=S.position;
+    var slR=p.slR!=null?p.slR:(p.sl!=null?Math.abs(p.sl-p.entry)/p.entry*100*p.lev:0);
+    var tpR=p.tpR!=null?p.tpR:(p.tp!=null?Math.abs(p.tp-p.entry)/p.entry*100*p.lev:0);
+    var lines=[[p.entry,'开仓 ' + fmt(p.entry),accent]];
+    if(p.sl!=null)lines.push([p.sl,'止损 −'+fmt(slR,0)+'%',down]);
+    if(p.tp!=null)lines.push([p.tp,'止盈 +'+fmt(tpR,0)+'%',up]);
+    lines.forEach(function(a){
+      var y=priceY(a[0]);
+      if(y>=mainY&&y<=mainY+mainH){
+        ctx.strokeStyle=a[2];ctx.setLineDash([5,4]);ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+plotW,y);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle=a[2];ctx.textAlign='left';ctx.fillText(a[1],padL+4,y-8);
+      }
+    });
+  }
+  // 标注点
+  if(S.mode==='review'&&S.marks.length){
+    S.marks.forEach(function(m){
+      var i=m.idx-start;if(i<0||i>=arr.length)return;
+      var x=padL+i*bw+bw/2,y=priceY(m.price);
+      ctx.fillStyle=m.type==='close'?accent:(m.type==='long'?up:down);
+      ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=css('--txt');ctx.textAlign='center';
+      ctx.fillText(m.type==='long'?'B':m.type==='short'?'S':'×',x,y-10);
+    });
+  }
+  // 视图右端竖线（当前查看位置）
+  var cx=padL+(arr.length-1)*bw+bw/2;
+  ctx.strokeStyle=txt;ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(cx,mainY);ctx.lineTo(cx,rsiY+rsiH);ctx.stroke();ctx.setLineDash([]);
+  // 交易进度线：若当前进度落在可视区内，用醒目实线+三角标出（回看历史时不会混淆）
+  if(S.cursor>=start&&S.cursor<=end){
+    var px=padL+(S.cursor-start)*bw+bw/2;
+    ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,mainY);ctx.lineTo(px,rsiY+rsiH);ctx.stroke();
+    ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(px-5,mainY);ctx.lineTo(px+5,mainY);ctx.lineTo(px,mainY+7);ctx.closePath();ctx.fill();
+    ctx.fillStyle=accent;ctx.textAlign='center';ctx.fillText('当前进度',px,mainY+18);
+  }
+  // 练习起点线：拖到起点之前看历史时，标出从哪里开始可以交易
+  if(S.segStart>start&&S.segStart<=end){
+    var sx=padL+(S.segStart-start)*bw+bw/2;
+    ctx.strokeStyle=css('--warn');ctx.lineWidth=1;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(sx,mainY);ctx.lineTo(sx,rsiY+rsiH);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--warn');ctx.textAlign='left';ctx.fillText('练习起点',sx+4,mainY+30);
+  }
+
+  // RSI 副图
+  ctx.strokeStyle=grid;ctx.beginPath();ctx.moveTo(padL,rsiY+rsiH/2);ctx.lineTo(padL+plotW,rsiY+rsiH/2);ctx.stroke();
+  ctx.fillStyle=txt;ctx.textAlign='left';
+  ctx.fillText('RSI 70',padL+plotW+6,rsiY+2);ctx.fillText('RSI 30',padL+plotW+6,rsiY+rsiH-2);
+  [70,30].forEach(function(lv){
+    var y=rsiY+rsiH-(lv/100)*rsiH;
+    ctx.strokeStyle=lv===70?up:down;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+plotW,y);ctx.stroke();ctx.setLineDash([]);
+  });
+  ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();var began=false;
+  for(var i=0;i<arr.length;i++){
+    var gi=start+i,v=S.rsi[gi];if(v==null)continue;
+    var x=padL+i*bw+bw/2,y=rsiY+rsiH-(v/100)*rsiH;
+    if(!began){ctx.moveTo(x,y);began=true}else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // 时间轴
+  ctx.fillStyle=txt;ctx.textAlign='center';
+  var step=Math.max(1,Math.floor(arr.length/6));
+  for(var i=0;i<arr.length;i+=step){
+    var x=padL+i*bw+bw/2;ctx.fillText(bj(arr[i][0]),x,H-6);
+  }
+  // 视图状态提示：区分"起点前的历史"和"区间内回看"
+  var vb=clamp(S.viewCursor,minViewEnd(),S.cursor);
+  var lookingBack=vb<S.cursor;
+  var beforeStart=vb<S.segStart;
+  var tag=beforeStart?'📜 历史(起点前)':(lookingBack?'🔙 回看':'');
+  $('cursorInfo').textContent=(tag?tag+' '+bj(S.data[vb][0])+'｜进度 ':'')+bj(S.data[S.cursor][0])+'  '+(S.cursor-S.segStart+1)+'/'+(S.segEnd-S.segStart+1);
+  $('cursorInfo').style.color=(lookingBack||beforeStart)?'var(--warn)':'';
+
+  // 十字光标
+  if(S.hover){
+    var hx=S.hover.x;
+    if(hx>=padL&&hx<=padL+plotW){
+      ctx.strokeStyle=grid;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(hx,mainY);ctx.lineTo(hx,rsiY+rsiH);ctx.stroke();ctx.setLineDash([]);
+      var idx=clamp(Math.floor((hx-padL)/bw),0,arr.length-1),k=arr[idx];
+      ctx.fillStyle=css('--txt');ctx.textAlign='left';
+      ctx.fillText(bj(k[0])+'  O'+fmt(k[1])+' H'+fmt(k[2])+' L'+fmt(k[3])+' C'+fmt(k[4]),padL+6,12);
+    }
+  }
+}
+
+/* ============ 更新UI ============ */
+function updateAll(){
+  if(!S.loaded)return;
+  var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
+  $('pCur').textContent=fmt(k[4]);
+  $('pRsi').textContent=S.rsi[S.cursor]==null?'—':fmt(S.rsi[S.cursor],2);
+  $('pCash').textContent=fmt(S.cash);
+  $('stEquity').textContent=fmt(eq);
+  $('stEquity').className='v '+(ret>=0?'up':'down');
+  $('stRet').textContent=(ret>=0?'+':'')+fmt(ret)+'%';
+  $('stRet').className='v '+(ret>=0?'up':'down');
+  $('stTrade').textContent=S.trades.length;
+  var wins=S.trades.filter(function(t){return t.pnl>0}).length;
+  $('stWin').textContent=S.trades.length?(fmt(wins/S.trades.length*100,1)+'%'):'—';
+  S.peak=Math.max(S.peak,eq);
+  var dd=S.peak?(S.peak-eq)/S.peak*100:0;
+  $('stDD').textContent=fmt(dd)+'%';
+  $('stPos').textContent=S.position?(S.position.side==='short'?'空 '+fmt(S.position.lev,0)+'x':'多 '+fmt(S.position.lev,0)+'x'):'空仓';
+  $('stPos').className='v '+(S.position?(S.position.side==='short'?'down':'up'):'');
+
+  // 持仓卡片
+  var box=$('posBox');
+  if(S.position){
+    var p=S.position,fl=(p.side==='short'?(p.entry-k[4]):(k[4]-p.entry))*p.qty;
+    // 本单收益率 = 浮动盈亏 / 保证金（已含杠杆）；价格变动% × 杠杆
+    var pr=p.margin?(fl/p.margin*100):0;
+    var slR=p.slR!=null?p.slR:(p.sl!=null?Math.abs(p.sl-p.entry)/p.entry*100*p.lev:0);
+    var tpR=p.tpR!=null?p.tpR:(p.tp!=null?Math.abs(p.tp-p.entry)/p.entry*100*p.lev:0);
+    var slTxt=p.sl!=null?('−'+fmt(slR,0)+'% <span style="color:var(--sub)">('+fmt(p.sl)+')</span>'):'不启用';
+    var tpTxt=p.tp!=null?('+'+fmt(tpR,0)+'% <span style="color:var(--sub)">('+fmt(p.tp)+')</span>'):'不启用';
+    box.innerHTML='<div class="pos-card"><div class="t"><span>'+(p.side==='short'?'空单':'多单')+' '+fmt(p.lev,0)+'x</span><span class="'+(fl>=0?'up':'down')+'">'+(pr>=0?'+':'')+fmt(pr)+'% ('+fmt(fl)+')</span></div>'+
+      '<div class="g"><span>开仓价</span><span>'+fmt(p.entry)+'</span></div>'+
+      '<div class="g"><span>当前价</span><span>'+fmt(k[4])+'</span></div>'+
+      '<div class="g"><span>止损 (收益率)</span><span>'+slTxt+'</span></div>'+
+      '<div class="g"><span>止盈 (收益率)</span><span>'+tpTxt+'</span></div>'+
+      '<div class="g"><span>保证金</span><span>'+fmt(p.margin)+'</span></div></div>';
+  }else box.innerHTML='';
+
+  // 交易记录
+  var tb=$('logTable').querySelector('tbody');
+  if(!S.trades.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--sub)">暂无交易</td></tr>'}
+  else{
+    tb.innerHTML=S.trades.slice().reverse().slice(0,30).map(function(t,i){
+      var n=S.trades.length-i;
+      return '<tr><td>'+n+'</td><td class="'+(t.side==='short'?'down':'up')+'">'+(t.side==='short'?'空':'多')+'</td>'+
+        '<td>'+fmt(t.entry)+'</td><td>'+fmt(t.exit)+'</td><td class="'+(t.pnl>=0?'up':'down')+'">'+(t.pnl>=0?'+':'')+fmt(t.pnl)+'</td></tr>';
+    }).join('');
+  }
+  draw();
+}
+function toast(msg){
+  var t=$('toast');t.textContent=msg;t.style.display='block';
+  clearTimeout(toast._t);toast._t=setTimeout(function(){t.style.display='none'},2200);
+}
+
+/* ============ 事件 ============ */
+$('loadBtn').onclick=loadAndInit;
+$('randomTimeBtn').onclick=function(){
+  // 若还没加载，先加载；否则在当前交易对/周期的数据范围内随机选起点并直接开局
+  var sym=$('symbol').value,itv=$('interval').value,key=sym+'_'+itv;
+  var go=function(raw){
+    if(!raw||!raw.length){toast('数据不可用');return}
+    // 保留用户设定的结束时间（若有），起点随机取在结束时间之前
+    var hi=raw.length-1,t1=dtToMs($('endTime').value);
+    if(t1!=null){hi=idxByTime(raw,t1);if(hi>0&&raw[hi][0]>t1)hi--}
+    var lo=Math.floor(Math.random()*Math.max(1,hi-100));
+    $('startTime').value=msToDt(raw[lo][0]);
+    S.mode=$('mode').value;
+    $('loading').classList.add('show');
+    setTimeout(function(){$('loading').classList.remove('show');initSession(raw)},50);
+  };
+  if(window.KDATA&&window.KDATA[key]) go(window.KDATA[key]);
+  else{$('loading').classList.add('show');loadData(sym,itv,function(raw){$('loading').classList.remove('show');go(raw)})}
+};
+// 周期/交易对切换：自动丝滑切换，无需再点「加载数据」
+$('interval').onchange=function(){switchPeriod(S.symbol,this.value)};
+$('symbol').onchange=function(){switchPeriod(this.value,S.interval)};
+$('themeBtn').onclick=function(){document.body.classList.toggle('light');draw()};
+$('playBtn').onclick=togglePlay;
+$('prevBtn').onclick=function(){stopPlay();S.viewCursor=clamp(S.viewCursor-1,minViewEnd(),S.cursor);updateAll()};
+$('nextBtn').onclick=function(){stopPlay();stepBar()};
+$('resetBtn').onclick=function(){stopPlay();var ic=Number($('initCap').value);if(ic>0){S.initCap=ic}S.cash=S.initCap;S.position=null;S.trades=[];S.peak=S.initCap;S.marks=[];
+  S.cursor=Math.min(S.segEnd,S.segStart+S.viewCount-1);S.viewCursor=S.cursor;$('closeBtn').disabled=true;updateAll();toast('已重置到起点')};
+$('endBtn').onclick=function(){stopPlay();S.cursor=S.segEnd;S.viewCursor=S.cursor;updateAll()};
+$('backNowBtn').onclick=function(){stopPlay();S.viewCursor=S.cursor;updateAll();toast('已回到当前交易进度')};
+$('speed').onchange=function(){S.speed=Number(this.value);if(S.playing)startPlay()};
+// 初始资金手动输入：为空或无效时保留旧值，有效时实时更新本金基准（不超过0则用默认1000）
+$('initCap').onchange=function(){
+  var v=Number(this.value);
+  if(!v||v<=0){toast('请输入大于 0 的初始资金，已恢复 '+S.initCap);this.value=S.initCap;return}
+  this.value=v;S.initCap=v;
+  if(!S.position&&S.trades.length===0){S.cash=v;S.peak=v;updateAll()}
+  else toast('初始资金已设为 '+fmt(v,0)+'，点「◀起点/重置」后按新本金重新计算');
+};
+$('openBtn').onclick=function(){if(!S.loaded)return;openPos($('sideLong').classList.contains('on')?'long':'short')};
+$('closeBtn').onclick=function(){if(S.position)closePos()};
+$('sideLong').onclick=function(){$('sideLong').classList.add('on');$('sideShort').classList.remove('on')};
+$('sideShort').onclick=function(){$('sideShort').classList.add('on');$('sideLong').classList.remove('on')};
+$('mode').onchange=function(){$('modeDesc').innerHTML=MODE_DESC[this.value];toast('切换模式后请点「加载数据」重新开始')};
+
+/* 复盘标注 */
+function markAt(type){
+  if(!S.loaded||S.mode!=='review')return;
+  var k=S.data[S.cursor];
+  S.marks.push({idx:S.cursor,price:k[4],type:type,time:k[0]});
+  // 配对模拟：开仓标记 + 平仓标记
+  if(type==='close'){
+    // 找最近一个未配对开仓
+    var open=null;
+    for(var i=S.marks.length-2;i>=0;i--){if(S.marks[i].type==='long'||S.marks[i].type==='short'){if(!S.marks[i].used){open=S.marks[i];break}}}
+    if(open){open.used=true;
+      var pnl=(open.type==='short'?(open.price-k[4]):(k[4]-open.price))/open.price*100;
+      toast('配对完成：'+(open.type==='short'?'空':'多')+' → '+fmt(open.price)+' 到 '+fmt(k[4])+'，价格变动 '+(pnl>=0?'+':'')+fmt(pnl)+'%');
+    }else toast('没有待配对的开仓标记');
+  }else toast((type==='long'?'开多':'开空')+'标记 @ '+fmt(k[4]));
+  draw();
+}
+$('markLong').onclick=function(){markAt('long')};
+$('markShort').onclick=function(){markAt('short')};
+$('markClose').onclick=function(){markAt('close')};
+$('clearMarks').onclick=function(){S.marks=[];draw();toast('已清除标注')};
+
+/* 图表交互：拖拽/滚轮只移动"视图"，不改变交易进度；回看历史不受影响，也看不到未来 */
+function barW(){return (canvas.clientWidth-8-76)/Math.max(1,S.viewCount)}
+canvas.addEventListener('mousedown',function(e){
+  if(!S.loaded||e.button!==0)return;
+  var r=canvas.getBoundingClientRect();
+  S.drag={x:e.clientX-r.left,view:S.viewCursor,moved:false};
+});
+canvas.addEventListener('mousemove',function(e){
+  var r=canvas.getBoundingClientRect();S.hover={x:e.clientX-r.left,y:e.clientY-r.top};
+  if(S.drag){
+    var dx=e.clientX-r.left-S.drag.x;
+    if(Math.abs(dx)>3)S.drag.moved=true;
+    var shift=Math.round(dx/barW()); // 向右拖=看更早的历史
+    S.viewCursor=clamp(S.drag.view-shift,minViewEnd(),S.cursor); // 可拖到练习起点之前，只不能再往未来
+  }
+  draw();
+});
+window.addEventListener('mouseup',function(){S.drag=null});
+canvas.addEventListener('mouseleave',function(){S.hover=null;S.drag=null;draw()});
+canvas.addEventListener('click',function(e){
+  if(!S.loaded||S.drag&&S.drag.moved)return;
+  var r=canvas.getBoundingClientRect(),x=e.clientX-r.left;
+  var padL=8,plotW=canvas.clientWidth-padL-padR;
+  var vEnd=clamp(S.viewCursor,minViewEnd(),S.cursor);
+  var start=Math.max(0,vEnd-S.viewCount+1);
+  var idx=start+clamp(Math.floor((x-padL)/barW()),0,vEnd-start);
+  S.viewCursor=idx;
+  if(S.mode==='review'&&idx>=S.segStart){S.cursor=idx} // 复盘模式：点击即移动标注位置（起点前只作历史参考，不移动进度）
+  updateAll();
+});
+canvas.addEventListener('wheel',function(e){
+  if(!S.loaded)return;e.preventDefault();
+  S.viewCount=clamp(Math.round(S.viewCount*(e.deltaY>0?1.18:0.85)),20,5000);
+  S.viewCursor=clamp(S.viewCursor,minViewEnd(),S.cursor);draw();
+},{passive:false});
+
+/* 启动 */
+$('modeDesc').innerHTML=MODE_DESC['replay'];
+resize();
+loadAndInit();
+</script>
+</body>
+</html>
