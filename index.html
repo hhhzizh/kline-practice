@@ -71,12 +71,14 @@ td:first-child,th:first-child{text-align:left}
 .kprice{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:9px 11px;margin-bottom:12px}
 .kp-top{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:11px}
 .kp-chg{font-weight:700}
-.kp-last{font-size:26px;font-weight:700;line-height:1.25;margin:3px 0 7px}
+.kp-priceline{display:flex;align-items:baseline;gap:10px;margin:3px 0 7px}
+.kp-last{font-size:26px;font-weight:700;line-height:1.25}
+.kp-pnl{font-size:14px;font-weight:700}
 .kp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .kp-grid>div{display:flex;flex-direction:column;gap:2px}
 .kp-grid span{color:var(--sub);font-size:10.5px}
 .kp-grid b{font-size:12.5px;font-weight:600}
-.pos-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:3px}
+.pos-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:3px}
 .pos-grid>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pos-grid span{color:var(--sub);font-size:10px;white-space:nowrap}
 .pos-grid b{color:var(--txt);font-weight:600;font-size:11px;line-height:1.3;overflow-wrap:anywhere}
@@ -161,7 +163,10 @@ td:first-child,th:first-child{text-align:left}
   <div class="side">
     <div class="kprice" id="kprice">
       <div class="kp-top"><span id="kpTime">—</span><span class="kp-chg" id="kpChg">—</span></div>
-      <div class="kp-last" id="kpLast">—</div>
+      <div class="kp-priceline">
+        <span class="kp-last" id="kpLast">—</span>
+        <span class="kp-pnl" id="pgPnl" style="display:none">—</span>
+      </div>
       <div class="kp-grid" id="kpGrid">
         <div><span>开</span><b id="kpO">—</b></div>
         <div><span>高</span><b id="kpH">—</b></div>
@@ -169,7 +174,6 @@ td:first-child,th:first-child{text-align:left}
         <div><span>收</span><b id="kpC">—</b></div>
       </div>
       <div class="pos-grid" id="posGrid" style="display:none">
-        <div><span>收益</span><b id="pgPnl">—</b></div>
         <div><span>开仓价格</span><b id="pgEntry">—</b></div>
         <div><span>止损</span><b id="pgSL">—</b></div>
         <div><span>止盈</span><b id="pgTP">—</b></div>
@@ -760,6 +764,7 @@ function updateAll(){
   // 开高低收 / 持仓信息 互斥：默认显示开高低收，开仓后显示持仓信息
   $('kpGrid').style.display=hasPos?'none':'grid';
   $('posGrid').style.display=hasPos?'grid':'none';
+  $('pgPnl').style.display=hasPos?'inline':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
   var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
