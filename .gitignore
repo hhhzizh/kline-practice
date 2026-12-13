@@ -6,3 +6,4 @@
 !index.html
 !training_data/
 !training_data/*.js
+!training_data/*.gz

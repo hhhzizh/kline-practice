@@ -249,14 +249,43 @@ function getRSI(key,raw){
   if(!RSI_CACHE[key])RSI_CACHE[key]=calcRSI(raw,14);
   return RSI_CACHE[key];
 }
-function loadData(symbol,interval,cb){
+function loadData(symbol,interval,cb,onProgress){
   var key=symbol+'_'+interval;
   if(window.KDATA&&window.KDATA[key]){cb(window.KDATA[key]);return}
-  var s=document.createElement('script');
-  s.src='training_data/'+key+'.js';
-  s.onload=function(){cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null)};
-  s.onerror=function(){cb(null)};
-  document.head.appendChild(s);
+  function fallback(){
+    var s=document.createElement('script');
+    s.src='training_data/'+key+'.js';
+    s.onload=function(){cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null)};
+    s.onerror=function(){cb(null)};
+    document.head.appendChild(s);
+  }
+  if(!window.fetch||!window.DecompressionStream||!window.Response){fallback();return}
+  fetch('training_data/'+key+'.js.gz').then(function(res){
+    if(!res.ok)throw new Error('gzip HTTP '+res.status);
+    if((res.headers.get('content-encoding')||'').indexOf('gzip')>=0)return res.text();
+    var total=Number(res.headers.get('content-length'))||0;
+    if(!res.body||!total)return res.text();
+    var reader=res.body.getReader(),chunks=[],got=0;
+    function pump(){
+      return reader.read().then(function(r){
+        if(r.done){
+          var buf=new Uint8Array(got),off=0;
+          for(var j=0;j<chunks.length;j++){buf.set(chunks[j],off);off+=chunks[j].length}
+          return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        }
+        chunks.push(r.value);got+=r.value.length;
+        if(onProgress)onProgress(got/total);
+        return pump();
+      });
+    }
+    return pump();
+  }).then(function(txt){
+    (new Function(txt))();
+    cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null);
+  }).catch(function(e){
+    console.warn('gzip load failed, fallback to plain js:',e);
+    fallback();
+  });
 }
 
 function calcRSI(arr,period){
@@ -324,12 +353,12 @@ function initSession(raw){
 function loadAndInit(){
   var symbol=$('symbol').value,interval=$('interval').value;
   S.symbol=symbol;S.interval=interval;S.mode=$('mode').value;
-  $('loading').classList.add('show');
+  var ld=$('loading');ld.textContent='正在加载历史数据…';ld.classList.add('show');
   loadData(symbol,interval,function(raw){
-    $('loading').classList.remove('show');
-    if(!raw){toast('数据文件不存在，请先运行 fetch_training_data.py 下载');return}
+    ld.classList.remove('show');ld.textContent='正在加载历史数据…';
+    if(!raw){toast('数据加载失败，请检查网络后重试');return}
     initSession(raw);
-  });
+  },function(pct){ld.textContent='正在加载历史数据 '+Math.round(pct*100)+'%'});
 }
 
 // 丝滑切换周期/交易对：停在同一时刻，保留持仓、交易记录、资金与练习进度，只换K线粒度
@@ -345,7 +374,7 @@ function switchPeriod(newSymbol,newInterval){
   $('loading').classList.add('show');
   loadData(newSymbol,newInterval,function(raw){
     $('loading').classList.remove('show');
-    if(!raw){toast('数据文件不存在，请先运行 fetch_training_data.py 下载');return}
+    if(!raw){toast('数据加载失败，请检查网络后重试');return}
     var wasBeyond=tCur!=null&&tCur>raw[raw.length-1][0]; // 新数据更早结束，锚点越界
     var wasBefore=tCur!=null&&tCur<raw[0][0];
     var N=raw.length;
