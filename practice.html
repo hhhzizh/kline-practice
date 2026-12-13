@@ -68,7 +68,14 @@ td:first-child,th:first-child{text-align:left}
 .up{color:var(--up)} .down{color:var(--down)}
 .toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);border-radius:8px;padding:10px 18px;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none}
 .logbox{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--input)}
-.mode-desc{background:var(--panel2);border-left:3px solid var(--accent);padding:8px 10px;color:var(--sub);font-size:11.5px;line-height:1.6;margin-bottom:12px;border-radius:0 6px 6px 0}
+.kprice{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:9px 11px;margin-bottom:12px}
+.kp-top{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:11px}
+.kp-chg{font-weight:700}
+.kp-last{font-size:26px;font-weight:700;line-height:1.25;margin:3px 0 7px}
+.kp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.kp-grid>div{display:flex;flex-direction:column;gap:2px}
+.kp-grid span{color:var(--sub);font-size:10.5px}
+.kp-grid b{font-size:12.5px;font-weight:600}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:15px;z-index:20;display:none}
 .loading.show{display:flex}
 @media(max-width:960px){.side{width:250px;flex-basis:250px}}
@@ -147,7 +154,16 @@ td:first-child,th:first-child{text-align:left}
   </div>
 
   <div class="side">
-    <div class="mode-desc" id="modeDesc"></div>
+    <div class="kprice" id="kprice">
+      <div class="kp-top"><span id="kpTime">—</span><span class="kp-chg" id="kpChg">—</span></div>
+      <div class="kp-last" id="kpLast">—</div>
+      <div class="kp-grid">
+        <div><span>开</span><b id="kpO">—</b></div>
+        <div><span>高</span><b id="kpH">—</b></div>
+        <div><span>低</span><b id="kpL">—</b></div>
+        <div><span>收</span><b id="kpC">—</b></div>
+      </div>
+    </div>
     <div class="stat-grid">
       <div class="stat"><div class="k">当前权益</div><div class="v" id="stEquity">—</div></div>
       <div class="stat"><div class="k">收益率</div><div class="v" id="stRet">—</div></div>
@@ -430,7 +446,6 @@ function initSession(raw){
   S.loaded=true;
   stopPlay();
   $('markLong').parentNode.parentNode.style.display=S.mode==='review'?'block':'none';
-  $('modeDesc').innerHTML=MODE_DESC[S.mode];
   $('closeBtn').disabled=true;
   $('openBtn').disabled=(S.mode==='review');
   updateAll();
@@ -733,6 +748,13 @@ function updateAll(){
   $('openSettings').style.display=hasPos?'none':'block';
   $('posLockedHint').style.display=hasPos?'block':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
+  // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
+  var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
+  $('kpTime').textContent=bj(k[0]);
+  $('kpLast').textContent=fmt(k[4]);$('kpLast').className='kp-last '+kpCls;
+  $('kpChg').textContent=(kpChg>=0?'+':'')+fmt(kpChg)+'%';$('kpChg').className='kp-chg '+kpCls;
+  $('kpO').textContent=fmt(k[1]);$('kpH').textContent=fmt(k[2]);
+  $('kpL').textContent=fmt(k[3]);$('kpC').textContent=fmt(k[4]);
   $('pCur').textContent=fmt(k[4]);
   $('pRsi').textContent=S.rsi[S.cursor]==null?'—':fmt(S.rsi[S.cursor],2);
   $('pCash').textContent=fmt(S.cash);
@@ -827,7 +849,7 @@ $('openBtn').onclick=function(){if(!S.loaded)return;openPos($('sideLong').classL
 $('closeBtn').onclick=function(){if(S.position)closePos()};
 $('sideLong').onclick=function(){$('sideLong').classList.add('on');$('sideShort').classList.remove('on')};
 $('sideShort').onclick=function(){$('sideShort').classList.add('on');$('sideLong').classList.remove('on')};
-$('mode').onchange=function(){$('modeDesc').innerHTML=MODE_DESC[this.value];toast('切换模式后请点「加载数据」重新开始')};
+$('mode').onchange=function(){toast('切换模式后请点「加载数据」重新开始')};
 
 /* 复盘标注 */
 function markAt(type){
@@ -912,7 +934,6 @@ canvas.addEventListener('wheel',function(e){
 },{passive:false});
 
 /* 启动 */
-$('modeDesc').innerHTML=MODE_DESC['replay'];
 resize();
 loadAndInit();
 </script>
