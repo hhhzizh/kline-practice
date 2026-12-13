@@ -1,0 +1,7 @@
+*
+!.gitignore
+!README.md
+!.nojekyll
+!practice.html
+!training_data/
+!training_data/*.js
