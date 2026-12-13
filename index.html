@@ -72,6 +72,21 @@ td:first-child,th:first-child{text-align:left}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:15px;z-index:20;display:none}
 .loading.show{display:flex}
 @media(max-width:960px){.side{width:250px;flex-basis:250px}}
+/* 手机/窄屏：改为上下单列，图表在上、面板在下，整页可滚动 */
+@media(max-width:760px){
+  html,body{height:auto;min-height:100%}
+  .layout{display:block;height:auto}
+  .chartcol{height:56vh;min-height:380px}
+  .chartwrap{min-height:0}
+  .side{width:100%;border-left:0;border-top:1px solid var(--line);overflow:visible;padding:12px}
+  .topbar{padding:8px 10px;gap:8px}
+  .topbar h1{font-size:14px;margin-right:4px}
+  .field input[type=datetime-local]{max-width:180px}
+  .playbar{padding:7px 8px;gap:6px;position:sticky;bottom:0;z-index:5}
+  .playbar .btn{padding:6px 9px}
+  .stat .v{font-size:16px}
+  canvas{touch-action:pan-y}
+}
 </style>
 </head>
 <body>
@@ -715,8 +730,30 @@ canvas.addEventListener('mousemove',function(e){
 });
 window.addEventListener('mouseup',function(){S.drag=null});
 canvas.addEventListener('mouseleave',function(){S.hover=null;S.drag=null;draw()});
+/* 触摸：单指拖动回看历史（与鼠标拖拽同逻辑）；tap 移动视图光标 */
+canvas.addEventListener('touchstart',function(e){
+  if(!S.loaded||!e.touches.length)return;
+  var r=canvas.getBoundingClientRect(),t=e.touches[0];
+  S.drag={x:t.clientX-r.left,view:S.viewCursor,moved:false};
+},{passive:true});
+canvas.addEventListener('touchmove',function(e){
+  if(!S.drag||!e.touches.length)return;
+  var r=canvas.getBoundingClientRect(),t=e.touches[0];
+  var dx=t.clientX-r.left-S.drag.x;
+  if(Math.abs(dx)>6)S.drag.moved=true;
+  var shift=Math.round(dx/Math.max(1,barW()));
+  S.viewCursor=clamp(S.drag.view-shift,minViewEnd(),S.cursor);
+  if(S.drag.moved)e.preventDefault(); // 拖动时禁止页面滚动
+  draw();
+},{passive:false});
+canvas.addEventListener('touchend',function(){
+  // 拖动过后短暂屏蔽合成 click，避免拖完误跳光标；轻点则交给 click 处理
+  if(S.drag&&S.drag.moved)S.lastTouchDrag=Date.now();
+  S.drag=null;
+},{passive:true});
 canvas.addEventListener('click',function(e){
   if(!S.loaded||S.drag&&S.drag.moved)return;
+  if(S.lastTouchDrag&&Date.now()-S.lastTouchDrag<400){S.lastTouchDrag=0;return}
   var r=canvas.getBoundingClientRect(),x=e.clientX-r.left;
   var padL=8,plotW=canvas.clientWidth-padL-padR;
   var vEnd=clamp(S.viewCursor,minViewEnd(),S.cursor);
