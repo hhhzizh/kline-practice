@@ -164,6 +164,7 @@ td:first-child,th:first-child{text-align:left}
         <div><span>收</span><b id="kpC">—</b></div>
       </div>
     </div>
+    <div id="posBox" style="display:none"></div>
     <h3>开仓设置</h3>
     <div class="panel">
       <div class="seg">
@@ -205,8 +206,6 @@ td:first-child,th:first-child{text-align:left}
       <div class="stat"><div class="k">最大回撤</div><div class="v" id="stDD">—</div></div>
       <div class="stat"><div class="k">持仓</div><div class="v" id="stPos">空仓</div></div>
     </div>
-
-    <div id="posBox"></div>
 
     <h3>价格</h3>
     <div class="panel">
@@ -747,6 +746,9 @@ function updateAll(){
   var hasPos=!!S.position;
   $('openSettings').style.display=hasPos?'none':'block';
   $('posLockedHint').style.display=hasPos?'block':'none';
+  // 价格面板与持仓卡片共用位置：默认显示K线价格，开仓后显示持仓状态
+  $('kprice').style.display=hasPos?'none':'block';
+  $('posBox').style.display=hasPos?'block':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
   var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
