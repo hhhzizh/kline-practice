@@ -236,6 +236,44 @@ var S={
 
 // 视图右端下限：可以一路拖到练习起点之前（看历史上下文），但至少保留一屏K线，且不超过交易进度
 function minViewEnd(){return Math.min(S.cursor,S.viewCount-1)}
+/* 按需加载更早季度：拖到数据最左端时触发，把新数据 prepend 并平移所有索引 */
+S.loadingOlder=false;
+function loadOlderQuarter(cb){
+  if(S.loadingOlder||!S.loaded||!S.data.length)return;
+  var key=S.symbol+'_'+S.interval;
+  var firstTs=S.data[0][0];
+  var q=prevQ(qKeyOf(firstTs));
+  S.loadingOlder=true;
+  $('loading').textContent='正在加载更早历史 '+q+'…';$('loading').classList.add('show');
+  fetchGz('training_data/shards/'+key+'_'+q+'.js.gz').then(function(txt){
+    var tmp={};window.KDATA=window.KDATA||{};
+    var saved=window.KDATA[key];window.KDATA[key]=[];
+    (new Function(txt))();
+    var older=window.KDATA[key].filter(function(r){return r[0]<firstTs});
+    window.KDATA[key]=saved; // 恢复，稍后统一重建
+    if(!older.length){finish(null);return}
+    var n=older.length;
+    S.data=older.concat(S.data);
+    // 所有索引平移 n
+    S.cursor+=n;S.viewCursor+=n;S.segStart+=n;S.segEnd+=n;
+    if(S.position&&S.position.openIdx!=null)S.position.openIdx+=n;
+    S.marks.forEach(function(m){m.idx+=n});
+    // 重建 RSI 缓存（键相同，长度变了）
+    RSI_CACHE[key]=calcRSI(S.data,14);S.rsi=RSI_CACHE[key];
+    window.KDATA[key]=S.data;
+    finish(q);
+  }).catch(function(e){
+    console.warn('loadOlderQuarter failed',q,e);finish(null);
+  });
+  function finish(q){
+    S.loadingOlder=false;
+    $('loading').classList.remove('show');$('loading').textContent='正在加载历史数据…';
+    if(q)toast('已加载更早历史（'+q+' 及之前），可继续拖动回看');
+    else toast('已经是数据最开头了');
+    updateAll();
+    if(cb)cb(q);
+  }
+}
 
 var MODE_DESC={
   replay:'<b>逐根回放</b>：K线按时间一根根推进，像实盘一样边看边下单。可播放/暂停/单步/调速，随时开平仓，止损止盈自动触发。用「起始/结束时间」锁定练习区间；<b>按住左键拖动K线图，可一直拖到练习起点之前看更早的行情来判断走势</b>（起点前的K线只作参考、不能交易，也看不到未来K线），图中黄色虚线标出「练习起点」，点「⟲回到当前」返回进度。',
@@ -249,19 +287,26 @@ function getRSI(key,raw){
   if(!RSI_CACHE[key])RSI_CACHE[key]=calcRSI(raw,14);
   return RSI_CACHE[key];
 }
-function loadData(symbol,interval,cb,onProgress){
-  var key=symbol+'_'+interval;
-  if(window.KDATA&&window.KDATA[key]){cb(window.KDATA[key]);return}
-  function fallback(){
-    var s=document.createElement('script');
-    s.src='training_data/'+key+'.js';
-    s.onload=function(){cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null)};
-    s.onerror=function(){cb(null)};
-    document.head.appendChild(s);
+function qKeyOf(ms){var d=new Date(ms+8*3600*1000);return d.getUTCFullYear()+'Q'+(Math.floor(d.getUTCMonth()/3)+1)}
+function nextQ(q){var m=/^(\d+)Q(\d)$/.exec(q);var y=+m[1],n=+m[2];return n===4?(y+1)+'Q1':y+'Q'+(n+1)}
+function prevQ(q){var m=/^(\d+)Q(\d)$/.exec(q);var y=+m[1],n=+m[2];return n===1?(y-1)+'Q4':y+'Q'+(n-1)}
+/* 根据起止时间算出要加载的季度：选中区间 + 往前 2 个季度作回看缓冲 */
+function quartersToLoad(){
+  var t0=dtToMs($('startTime').value),t1=dtToMs($('endTime').value),now=Date.now();
+  if(t0==null&&t1==null){
+    var q=qKeyOf(now),qs=[];for(var i=0;i<3;i++){qs.unshift(q);q=prevQ(q)}return qs;
   }
-  if(!window.fetch||!window.DecompressionStream||!window.Response){fallback();return}
-  fetch('training_data/'+key+'.js.gz').then(function(res){
-    if(!res.ok)throw new Error('gzip HTTP '+res.status);
+  if(t0==null)t0=now-90*86400000;
+  if(t1==null)t1=now;
+  if(t1<t0)t1=t0;
+  var a=qKeyOf(t0),b=qKeyOf(t1),qs=[];
+  for(var j=0;j<2;j++)a=prevQ(a);
+  var q=a,guard=0;while(q<=b&&guard++<80){qs.push(q);q=nextQ(q)}
+  return qs.length?qs:[qKeyOf(t0)];
+}
+function fetchGz(url){
+  return fetch(url).then(function(res){
+    if(!res.ok)throw new Error(url+' HTTP '+res.status);
     if((res.headers.get('content-encoding')||'').indexOf('gzip')>=0)return res.text();
     var total=Number(res.headers.get('content-length'))||0;
     if(!res.body||!total)return res.text();
@@ -273,18 +318,53 @@ function loadData(symbol,interval,cb,onProgress){
           for(var j=0;j<chunks.length;j++){buf.set(chunks[j],off);off+=chunks[j].length}
           return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
         }
-        chunks.push(r.value);got+=r.value.length;
-        if(onProgress)onProgress(got/total);
-        return pump();
+        chunks.push(r.value);got+=r.value.length;return pump();
       });
     }
     return pump();
-  }).then(function(txt){
+  });
+}
+/* 全量加载（兼容旧路径 / 分片失败回退） */
+function loadFull(key,sig,cb,onProgress){
+  function fallback(){
+    var s=document.createElement('script');
+    s.src='training_data/'+key+'.js';
+    s.onload=function(){if(window.KDATA[key])window.KDATA[key]._qs=sig;cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null)};
+    s.onerror=function(){cb(null)};
+    document.head.appendChild(s);
+  }
+  if(!window.fetch||!window.DecompressionStream||!window.Response){fallback();return}
+  fetchGz('training_data/'+key+'.js.gz').then(function(txt){
     (new Function(txt))();
+    if(window.KDATA[key])window.KDATA[key]._qs=sig;
     cb(window.KDATA&&window.KDATA[key]?window.KDATA[key]:null);
-  }).catch(function(e){
-    console.warn('gzip load failed, fallback to plain js:',e);
-    fallback();
+  }).catch(function(e){console.warn('gzip load failed, fallback:',e);fallback()});
+}
+function loadData(symbol,interval,cb,onProgress){
+  var key=symbol+'_'+interval;
+  var qs=quartersToLoad(),sig=qs.join(',');
+  if(window.KDATA&&window.KDATA[key]&&(window.KDATA[key]._qs===sig||window.KDATA[key]._qs==='full')){cb(window.KDATA[key]);return}
+  // 跨度太大直接全量，避免几十个请求
+  if(qs.length>12){loadFull(key,'full',cb,onProgress);return}
+  if(!window.fetch||!window.DecompressionStream||!window.Response){loadFull(key,'full',cb,onProgress);return}
+  var done=0;
+  var jobs=qs.map(function(q){
+    return fetchGz('training_data/shards/'+key+'_'+q+'.js.gz').then(function(txt){
+      done++;if(onProgress)onProgress(done/qs.length);return {q:q,txt:txt};
+    }).catch(function(e){done++;if(onProgress)onProgress(done/qs.length);return {q:q,txt:null}});
+  });
+  Promise.all(jobs).then(function(results){
+    results.sort(function(a,b){return a.q<b.q?-1:a.q>b.q?1:0});
+    window.KDATA=window.KDATA||{};
+    window.KDATA[key]=[];
+    var anyOk=false;
+    results.forEach(function(r){
+      if(!r.txt)return;
+      try{(new Function(r.txt))();anyOk=true}catch(e){console.warn('shard eval failed',r.q,e)}
+    });
+    if(!anyOk||!window.KDATA[key]||!window.KDATA[key].length){loadFull(key,'full',cb,onProgress);return}
+    window.KDATA[key]._qs=sig;
+    cb(window.KDATA[key]);
   });
 }
 
@@ -697,7 +777,7 @@ $('interval').onchange=function(){switchPeriod(S.symbol,this.value)};
 $('symbol').onchange=function(){switchPeriod(this.value,S.interval)};
 $('themeBtn').onclick=function(){document.body.classList.toggle('light');draw()};
 $('playBtn').onclick=togglePlay;
-$('prevBtn').onclick=function(){stopPlay();S.viewCursor=clamp(S.viewCursor-1,minViewEnd(),S.cursor);updateAll()};
+$('prevBtn').onclick=function(){stopPlay();S.viewCursor=clamp(S.viewCursor-1,minViewEnd(),S.cursor);if(S.viewCursor<=Math.max(2,S.viewCount*0.6))loadOlderQuarter();updateAll()};
 $('nextBtn').onclick=function(){stopPlay();stepBar()};
 $('resetBtn').onclick=function(){stopPlay();var ic=Number($('initCap').value);if(ic>0){S.initCap=ic}S.cash=S.initCap;S.position=null;S.trades=[];S.peak=S.initCap;S.marks=[];
   S.cursor=Math.min(S.segEnd,S.segStart+S.viewCount-1);S.viewCursor=S.cursor;$('closeBtn').disabled=true;updateAll();toast('已重置到起点')};
@@ -754,6 +834,7 @@ canvas.addEventListener('mousemove',function(e){
     if(Math.abs(dx)>3)S.drag.moved=true;
     var shift=Math.round(dx/barW()); // 向右拖=看更早的历史
     S.viewCursor=clamp(S.drag.view-shift,minViewEnd(),S.cursor); // 可拖到练习起点之前，只不能再往未来
+    if(S.viewCursor<=Math.max(2,S.viewCount*0.6))loadOlderQuarter();
   }
   draw();
 });
@@ -772,6 +853,7 @@ canvas.addEventListener('touchmove',function(e){
   if(Math.abs(dx)>6)S.drag.moved=true;
   var shift=Math.round(dx/Math.max(1,barW()));
   S.viewCursor=clamp(S.drag.view-shift,minViewEnd(),S.cursor);
+  if(S.viewCursor<=Math.max(2,S.viewCount*0.6))loadOlderQuarter();
   if(S.drag.moved)e.preventDefault(); // 拖动时禁止页面滚动
   draw();
 },{passive:false});
