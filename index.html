@@ -277,6 +277,8 @@ var S={
   side:'long', marks:[], loaded:false,
   hover:null, segStart:0, segEnd:0
 };
+/* 加载请求序号：只采纳最新一次加载的回调，丢弃过期请求（防止快速切品种/点按钮时数据错乱） */
+var LOAD_REQ=0;
 
 // 视图右端下限：可以一路拖到练习起点之前（看历史上下文），但至少保留一屏K线，且不超过交易进度
 function minViewEnd(){return Math.min(S.cursor,S.viewCount-1)}
@@ -493,13 +495,15 @@ function syncPeriodOptions(sym){
 
 function loadAndInit(){
   var symbol=$('symbol').value;var interval=syncPeriodOptions(symbol);
+  var req=++LOAD_REQ;
   S.symbol=symbol;S.interval=interval;S.mode=$('mode').value;
   var ld=$('loading');ld.textContent='正在加载历史数据…';ld.classList.add('show');
   loadData(symbol,interval,function(raw){
+    if(req!==LOAD_REQ)return; // 已有更新的加载请求，丢弃本次结果
     ld.classList.remove('show');ld.textContent='正在加载历史数据…';
     if(!raw){toast('数据加载失败，请检查网络后重试');return}
     initSession(raw);
-  },function(pct){ld.textContent='正在加载历史数据 '+Math.round(pct*100)+'%'});
+  },function(pct){if(req===LOAD_REQ)ld.textContent='正在加载历史数据 '+Math.round(pct*100)+'%'});
 }
 
 // 丝滑切换周期/交易对：停在同一时刻，保留持仓、交易记录、资金与练习进度，只换K线粒度
@@ -513,8 +517,10 @@ function switchPeriod(newSymbol,newInterval){
   var tOpen=S.position?S.position.openTime:null;
   var markTimes=S.marks.map(function(m){return m.time});
   var wasPlaying=S.playing;stopPlay();
+  var req=++LOAD_REQ;
   $('loading').classList.add('show');
   loadData(newSymbol,newInterval,function(raw){
+    if(req!==LOAD_REQ)return; // 已有更新的加载请求，丢弃本次结果
     $('loading').classList.remove('show');
     if(!raw){toast('数据加载失败，请检查网络后重试');return}
     var wasBeyond=tCur!=null&&tCur>raw[raw.length-1][0]; // 新数据更早结束，锚点越界
