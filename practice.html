@@ -76,10 +76,10 @@ td:first-child,th:first-child{text-align:left}
 .kp-grid>div{display:flex;flex-direction:column;gap:2px}
 .kp-grid span{color:var(--sub);font-size:10.5px}
 .kp-grid b{font-size:12.5px;font-weight:600}
-.pos-grid{margin-top:3px}
-.pos-grid>div{display:flex;justify-content:space-between;color:var(--sub);padding:3px 0;font-size:12px;border-top:1px solid var(--line)}
-.pos-grid>div:first-child{border-top:none}
-.pos-grid b{color:var(--txt);font-weight:600}
+.pos-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:3px}
+.pos-grid>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pos-grid span{color:var(--sub);font-size:10px;white-space:nowrap}
+.pos-grid b{color:var(--txt);font-weight:600;font-size:11px;line-height:1.3;overflow-wrap:anywhere}
 .pos-grid b.up{color:var(--up)} .pos-grid b.down{color:var(--down)}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:15px;z-index:20;display:none}
 .loading.show{display:flex}
@@ -759,7 +759,7 @@ function updateAll(){
   $('posLockedHint').style.display=hasPos?'block':'none';
   // 开高低收 / 持仓信息 互斥：默认显示开高低收，开仓后显示持仓信息
   $('kpGrid').style.display=hasPos?'none':'grid';
-  $('posGrid').style.display=hasPos?'block':'none';
+  $('posGrid').style.display=hasPos?'grid':'none';
   var k=S.data[S.cursor],eq=equity(),ret=(eq-S.initCap)/S.initCap*100;
   // 当前K线价格面板：开/高/低/收 + 涨跌幅（红涨绿跌）
   var kpChg=k[1]?((k[4]-k[1])/k[1]*100):0,kpCls=kpChg>=0?'up':'down';
