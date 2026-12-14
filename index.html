@@ -246,6 +246,7 @@ td:first-child,th:first-child{text-align:left}
 
 <div class="toast" id="toast"></div>
 
+<script src="pako.min.js"></script>
 <script>
 /* ============ 工具 ============ */
 var $=function(id){return document.getElementById(id)};
@@ -351,24 +352,33 @@ function quartersToLoad(){
   var q=a,guard=0;while(q<=b&&guard++<80){qs.push(q);q=nextQ(q)}
   return qs.length?qs:[qKeyOf(t0)];
 }
+/* 能力检测：pako 或 原生 DecompressionStream 有一个就能解压 gzip 分片 */
+function hasGzip(){return !!(window.fetch&&(window.pako||window.DecompressionStream))}
+/* 字节转文本：优先 TextDecoder，老设备用分块 fromCharCode 兜底（数据文件均为 ASCII） */
+function u8ToStr(u8){
+  if(window.TextDecoder)return new TextDecoder('utf-8').decode(u8);
+  var s='',CH=8192;
+  for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+  return s;
+}
 function fetchGz(url){
   return fetch(url).then(function(res){
     if(!res.ok)throw new Error(url+' HTTP '+res.status);
+    // 服务器已声明 gzip 编码：浏览器自动解压，直接取文本
     if((res.headers.get('content-encoding')||'').indexOf('gzip')>=0)return res.text();
-    var total=Number(res.headers.get('content-length'))||0;
-    if(!res.body||!total)return res.text();
-    var reader=res.body.getReader(),chunks=[],got=0;
-    function pump(){
-      return reader.read().then(function(r){
-        if(r.done){
-          var buf=new Uint8Array(got),off=0;
-          for(var j=0;j<chunks.length;j++){buf.set(chunks[j],off);off+=chunks[j].length}
-          return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    // 否则把 .js.gz 当二进制读回，手动解压（不依赖 ReadableStream/Blob.stream，老 Safari 兼容）
+    return res.arrayBuffer().then(function(ab){
+      var u8=new Uint8Array(ab);
+      // 校验 gzip 魔数 1f 8b，不是就直接当文本
+      if(u8.length>2&&u8[0]===0x1f&&u8[1]===0x8b){
+        if(window.pako)return u8ToStr(pako.ungzip(u8));
+        if(window.DecompressionStream){
+          return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
         }
-        chunks.push(r.value);got+=r.value.length;return pump();
-      });
-    }
-    return pump();
+        throw new Error('no gzip decompressor available');
+      }
+      return u8ToStr(u8);
+    });
   });
 }
 /* 全量加载（兼容旧路径 / 分片失败回退） */
@@ -380,7 +390,7 @@ function loadFull(key,sig,cb,onProgress){
     s.onerror=function(){cb(null)};
     document.head.appendChild(s);
   }
-  if(!window.fetch||!window.DecompressionStream||!window.Response){fallback();return}
+  if(!hasGzip()){fallback();return}
   fetchGz('training_data/'+key+'.js.gz').then(function(txt){
     (new Function(txt))();
     if(window.KDATA[key])window.KDATA[key]._qs=sig;
@@ -393,7 +403,7 @@ function loadData(symbol,interval,cb,onProgress){
   if(window.KDATA&&window.KDATA[key]&&(window.KDATA[key]._qs===sig||window.KDATA[key]._qs==='full')){cb(window.KDATA[key]);return}
   // 跨度太大直接全量，避免几十个请求
   if(qs.length>12){loadFull(key,'full',cb,onProgress);return}
-  if(!window.fetch||!window.DecompressionStream||!window.Response){loadFull(key,'full',cb,onProgress);return}
+  if(!hasGzip()){loadFull(key,'full',cb,onProgress);return}
   var done=0;
   var jobs=qs.map(function(q){
     return fetchGz('training_data/shards/'+key+'_'+q+'.js.gz').then(function(txt){
